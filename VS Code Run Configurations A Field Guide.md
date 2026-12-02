@@ -16,13 +16,14 @@ Find a section by language or topic. Each section's tags are listed under its he
 | `#go` | [Go](#m2wmp2szev3.12169) · [Attach](#m2wmp2szev3.17305) · [Containers](#m2wmp2szev3.22535) |
 | `#java` | [Java](#m2wmp2szev3.13729) · [Attach](#m2wmp2szev3.17305) · [Containers](#m2wmp2szev3.22535) |
 | `#dotnet` | [.NET / C#](#m2wmp2szev3.15342) · [Attach](#m2wmp2szev3.17305) · [Containers](#m2wmp2szev3.22535) |
+| `#rust` | [Rust](#m2wmp2szev3.29711) · [Containers](#m2wmp2szev3.22535) |
 | **Topics** |  |
 | `#basics` | [How to use](#m2wmp2szev3.61) · [Anatomy](#m2wmp2szev3.1493) · [Variables](#m2wmp2szev3.3337) |
-| `#launch` | [How to use](#m2wmp2szev3.61) · [Anatomy](#m2wmp2szev3.1493) · [Node](#m2wmp2szev3.6894) · [Python](#m2wmp2szev3.8584) · [C / C++](#m2wmp2szev3.10218) · [Go](#m2wmp2szev3.12169) · [Java](#m2wmp2szev3.13729) · [.NET](#m2wmp2szev3.15342) |
+| `#launch` | [How to use](#m2wmp2szev3.61) · [Anatomy](#m2wmp2szev3.1493) · [Node](#m2wmp2szev3.6894) · [Python](#m2wmp2szev3.8584) · [C / C++](#m2wmp2szev3.10218) · [Go](#m2wmp2szev3.12169) · [Java](#m2wmp2szev3.13729) · [.NET](#m2wmp2szev3.15342) · [Rust](#m2wmp2szev3.29711) |
 | `#attach` | [Anatomy](#m2wmp2szev3.1493) · [Java](#m2wmp2szev3.13729) · [.NET](#m2wmp2szev3.15342) · [Attach](#m2wmp2szev3.17305) |
 | `#variables` | [Variables](#m2wmp2szev3.3337) |
-| `#tasks` | [Pre-launch tasks](#m2wmp2szev3.5542) · [C / C++](#m2wmp2szev3.10218) · [Containers](#m2wmp2szev3.22535) |
-| `#tests` | [Python](#m2wmp2szev3.8584) · [Go](#m2wmp2szev3.12169) |
+| `#tasks` | [Pre-launch tasks](#m2wmp2szev3.5542) · [C / C++](#m2wmp2szev3.10218) · [Containers](#m2wmp2szev3.22535) · [Rust](#m2wmp2szev3.29711) |
+| `#tests` | [Python](#m2wmp2szev3.8584) · [Go](#m2wmp2szev3.12169) · [Rust](#m2wmp2szev3.29711) |
 | `#web` | [Python](#m2wmp2szev3.8584) · [.NET](#m2wmp2szev3.15342) |
 | `#browser` | [Node](#m2wmp2szev3.6894) · [Compounds](#m2wmp2szev3.19253) |
 | `#containers` | [Attach](#m2wmp2szev3.17305) · [Containers](#m2wmp2szev3.22535) |
@@ -493,6 +494,60 @@ The matching `build` task runs `dotnet build` on the `.csproj` with `"problemMat
 
 **Gotcha:** after you change the target framework (e.g. `net8.0` to `net10.0`), a manual config fails with "program does not exist". Update the `bin/Debug/<tfm>/` part of `program`. The project-driven style avoids this.
 
+## Guide: Rust
+
+*Tags:* `#rust` `#launch` `#tests` `#tasks`
+
+Install **rust-analyzer** for the language support and **CodeLLDB** (`vadimcn.vscode-lldb`) for the debugger. Use `type: "lldb"`. Rust's trick is the `cargo` block: CodeLLDB runs the Cargo build for you and finds the binary it produced, so you don't need `program` or a `preLaunchTask`.
+
+**Fastest path, no config:** click **Debug** above `fn main()` or any `#[test]` (the links rust-analyzer adds). Or run **LLDB: Generate Launch Configurations from Cargo.toml** to get one entry per binary and test target.
+
+**Run a binary**
+
+```json
+{
+  "name": "Rust: debug my-app",
+  "type": "lldb",
+  "request": "launch",
+  "cargo": {
+    "args": ["build", "--bin=my-app", "--package=my-app"],
+    "filter": { "name": "my-app", "kind": "bin" }
+  },
+  "args": ["--config", "dev.toml"],
+  "cwd": "${workspaceFolder}",
+  "env": { "RUST_LOG": "debug", "RUST_BACKTRACE": "1" }
+}
+```
+
+**Run tests.** `--no-run` builds the test binary without running it, so the debugger can launch it:
+
+```json
+{
+  "name": "Rust: unit tests",
+  "type": "lldb",
+  "request": "launch",
+  "cargo": {
+    "args": ["test", "--no-run", "--lib", "--package=my-app"],
+    "filter": { "name": "my-app", "kind": "lib" }
+  },
+  "args": ["checkout::", "--nocapture"]
+}
+```
+
+The `args` after the build are for the test binary: a name filter, then `--nocapture` so `println!` output shows.
+
+| Attribute | What to put | Why it matters |
+| --- | --- | --- |
+| `cargo.args` | The `cargo build` or `cargo test --no-run` arguments | Which target to build |
+| `cargo.filter` | `name` + `kind` (`bin`, `lib`, `test`, `example`) | Picks the right binary when a build makes several |
+| `args` | Arguments for your program or test binary | Passed after the build |
+| `sourceLanguages` | `["rust"]` | Better formatting of `Vec`, `String`, `Option` and so on |
+
+**Gotchas**
+
+- Variables missing or stepping jumps around: you're debugging a release build. Debug the default `dev` profile, or add `debug = true` under `[profile.release]` in `Cargo.toml`.
+- **Windows with the MSVC toolchain:** CodeLLDB works, but the **C/C++** extension's `cppvsdbg` often shows Rust types better there. Point its `program` at `${workspaceFolder}/target/debug/my-app.exe` and build with a `cargo build` task.
+
 ## Attach, remote and container debugging
 
 *Tags:* `#attach` `#remote` `#containers` `#security` `#node` `#python` `#cpp` `#go` `#java` `#dotnet`
@@ -530,7 +585,7 @@ The mapping attribute has a different name in each debugger: `pathMappings` (Pyt
 
 ## Developing in containers
 
-*Tags:* `#containers` `#remote` `#multi-process` `#tasks` `#troubleshooting` `#node` `#python` `#cpp` `#go` `#java` `#dotnet`
+*Tags:* `#containers` `#remote` `#multi-process` `#tasks` `#troubleshooting` `#node` `#python` `#cpp` `#go` `#java` `#dotnet` `#rust`
 
 The best way to debug in a container is to **run VS Code inside it** with the **Dev Containers** extension. The language guides above then work as they are. Your `launch.json` and `tasks.json` run inside the container, with no ports to expose and no path mappings. Attaching from outside (previous section) is for containers you can't open that way.
 
@@ -571,8 +626,9 @@ To use another language, change the image, the extensions and the setup command:
 | C / C++ | `mcr.microsoft.com/devcontainers/cpp` | `ms-vscode.cpptools`, `ms-vscode.cmake-tools` | `cmake -B build -DCMAKE_BUILD_TYPE=Debug` | GDB needs ptrace (see below) |
 | Java | `mcr.microsoft.com/devcontainers/java:21` | `vscjava.vscode-java-pack` | `./mvnw -q dependency:resolve` or `./gradlew build -x test` | — |
 | .NET | `mcr.microsoft.com/devcontainers/dotnet:10.0` | `ms-dotnettools.csdevkit` | `dotnet restore` | — |
+| Rust | `mcr.microsoft.com/devcontainers/rust:1` | `rust-lang.rust-analyzer`, `vadimcn.vscode-lldb` | `cargo fetch` | LLDB needs ptrace (see below) |
 
-For Go and C/C++, allow the debugger to trace processes:
+For Go, C/C++ and Rust, allow the debugger to trace processes:
 
 ```json
 "capAdd": ["SYS_PTRACE"],
