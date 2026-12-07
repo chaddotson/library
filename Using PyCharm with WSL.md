@@ -1,6 +1,4 @@
-# Using PyCharm with Source and Interpreter on WSL
-
-Dec 6, 2026 · @Chad
+# Using PyCharm with WSL
 
 PyCharm can work with code and a Python interpreter that both live in WSL in two ways. In the first, PyCharm runs on Windows and uses the WSL interpreter. In the second, PyCharm's backend runs inside WSL. Start with Option 1 and switch to Option 2 if large projects feel slow.
 
