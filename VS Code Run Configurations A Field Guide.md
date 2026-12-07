@@ -1,7 +1,5 @@
 # VS Code Run Configurations: A Field Guide
 
-Nov 30, 2026 · @Chad
-
 ## Index
 
 Find a section by language or topic. Each section's tags are listed under its heading.
